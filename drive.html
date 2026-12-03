@@ -76,12 +76,12 @@ const T={en:{speed:'Speed',limit:'Limit',cam:'Next camera',go:'Start GPS',stop:'
   buf:['Warn at limit','Warn at +10','Warn at +20'],ahead:'ahead',none:'None near',camIn:m=>`Speed camera in ${m} metres`,camLim:l=>`Limit ${l}`,over:'Slow down',
   sGps:'Waiting for GPS…',sNoGps:'This device or browser did not give a location. Allow location for this site and press Start GPS again.',sIdle:'Press Start GPS. Keep the phone in a holder and do not touch it while driving.',
   sCams:n=>`${n} speed cameras loaded from OpenStreetMap. Locations can be missing or out of date.`,sCamErr:'Could not load speed cameras now. They will be tried again.',sLoad:'Loading speed cameras…',
-  tapDest:'Tap the map where you want to go.',route:(d,t)=>`Route: ${d}, ${t}`,openG:'Start in Google Maps',clear:'Clear',nav:'Navigate here',noPlaces:'None found on OpenStreetMap in this area.',zoomIn:'Zoom in to load places.',mapErr:'The Google map could not load. Check the internet connection.'},
+  tapDest:'Tap the map where you want to go.',route:(d,t)=>`Route: ${d}, ${t}`,openG:'Start in Google Maps',clear:'Clear',nav:'Navigate here',noPlaces:'None found on OpenStreetMap in this area.',zoomIn:'Zoom in to load places.',sPlaces:'Loading places from OpenStreetMap…',sPlaceErr:'Could not load places now. Move the map to try again.',mapErr:'The Google map could not load. Check the internet connection.'},
  ar:{speed:'السرعة',limit:'الحد',cam:'الرادار القادم',go:'تشغيل GPS',stop:'إيقاف GPS',follow:'تتبّع موقعي',voice:'الصوت',cams:'الرادارات',cafe:'مقاهي',truck:'عربات الطعام',traffic:'الزحام',dest:'تحديد الوجهة',
   buf:['تنبيه عند الحد','تنبيه عند +10','تنبيه عند +20'],ahead:'أمامك',none:'لا يوجد قريب',camIn:m=>`رادار بعد ${m} متر`,camLim:l=>`الحد ${l}`,over:'خفّف السرعة',
   sGps:'بانتظار إشارة GPS…',sNoGps:'لم يحصل المتصفح على الموقع. اسمح بالموقع لهذا الموقع ثم اضغط تشغيل GPS.',sIdle:'اضغط تشغيل GPS. ثبّت الهاتف في الحامل ولا تلمسه أثناء القيادة.',
   sCams:n=>`تم تحميل ${n} رادار من OpenStreetMap. قد تكون بعض المواقع ناقصة أو قديمة.`,sCamErr:'تعذّر تحميل الرادارات الآن. ستُعاد المحاولة.',sLoad:'جارٍ تحميل الرادارات…',
-  tapDest:'اضغط على الخريطة في المكان الذي تريد الذهاب إليه.',route:(d,t)=>`المسار: ${d}، ${t}`,openG:'ابدأ في خرائط Google',clear:'مسح',nav:'اذهب إلى هنا',noPlaces:'لا توجد أماكن في OpenStreetMap هنا.',zoomIn:'قرّب الخريطة لتحميل الأماكن.',mapErr:'تعذّر تحميل خريطة Google. تحقق من الاتصال.'}};
+  tapDest:'اضغط على الخريطة في المكان الذي تريد الذهاب إليه.',route:(d,t)=>`المسار: ${d}، ${t}`,openG:'ابدأ في خرائط Google',clear:'مسح',nav:'اذهب إلى هنا',noPlaces:'لا توجد أماكن في OpenStreetMap هنا.',zoomIn:'قرّب الخريطة لتحميل الأماكن.',sPlaces:'جارٍ تحميل الأماكن…',sPlaceErr:'تعذّر تحميل الأماكن الآن. حرّك الخريطة للمحاولة مجدداً.',mapErr:'تعذّر تحميل خريطة Google. تحقق من الاتصال.'}};
 const store={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const S={lang:store.get('drive.lang','en'),voice:store.get('drive.voice',true),buf:store.get('drive.buf',0),follow:true,watch:null,pos:null,head:null,kmh:null,limit:null,cams:[],alerted:{},lastLimAt:null,lastOver:0,dest:false,layers:{cam:true,cafe:false,truck:false,traffic:false}};
 let map=null,G=null,me=null,acc=null,camM=[],placeM={cafe:[],truck:[]},traffic=null,dirR=null,destM=null,wake=null,actx=null;
@@ -100,10 +100,11 @@ function labels(){const x=t();document.documentElement.lang=S.lang;document.docu
 function beep(f=880,ms=180,n=2){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();for(let i=0;i<n;i++){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;o.connect(g);g.connect(actx.destination);const s=actx.currentTime+i*(ms+90)/1000;g.gain.setValueAtTime(.25,s);g.gain.exponentialRampToValueAtTime(.001,s+ms/1000);o.start(s);o.stop(s+ms/1000)}}catch(e){}}
 function say(s){if(!S.voice)return;try{const u=new SpeechSynthesisUtterance(s);u.lang=S.lang==='ar'?'ar-SA':'en-US';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 // ---------- data from OpenStreetMap (Overpass) ----------
-const OV=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
-async function overpass(q){let err;for(const u of OV){try{const r=await fetch(u+'?data='+encodeURIComponent(q));if(!r.ok)throw new Error(r.status);return await r.json()}catch(e){err=e}}throw err}
+const OV=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+async function overpass(q,ms=30000){const one=u=>{const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);return fetch(u+'?data='+encodeURIComponent(q),{signal:c.signal}).then(r=>{clearTimeout(tm);if(!r.ok)throw new Error(r.status);return r.json()})};
+ return Promise.any(OV.map(one))}
 async function loadCams(){const c=store.get('drive.cams',null);if(c&&c.t>Date.now()-7*864e5&&c.d&&c.d.length){S.cams=c.d;status(t().sCams(S.cams.length));drawCams();return}
- status(t().sLoad);try{const j=await overpass('[out:json][timeout:60];node["highway"="speed_camera"](22.5,51.4,26.3,56.6);out;');
+ status(t().sLoad);try{const j=await overpass('[out:json][timeout:60];node["highway"="speed_camera"](22.5,51.4,26.3,56.6);out;',70000);
   S.cams=j.elements.map(e=>[+e.lat.toFixed(5),+e.lon.toFixed(5),e.tags&&parseInt(e.tags.maxspeed)||0]);store.set('drive.cams',{t:Date.now(),d:S.cams});status(t().sCams(S.cams.length));drawCams()}
  catch(e){status(t().sCamErr);setTimeout(loadCams,60000)}}
 async function loadLimit(){const p=S.pos;if(!p)return;if(S.lastLimAt&&dist(p.lat,p.lng,S.lastLimAt.lat,S.lastLimAt.lng)<250&&Date.now()-S.lastLimAt.t<45000)return;S.lastLimAt={lat:p.lat,lng:p.lng,t:Date.now()};
@@ -113,11 +114,12 @@ async function loadPlaces(kind){if(!map)return;const b=map.getBounds();if(!b)ret
  if(dist(sw.lat(),sw.lng(),ne.lat(),ne.lng())>60000){toast(`<b>${t().zoomIn}</b>`);return}
  const box=`(${sw.lat()},${sw.lng()},${ne.lat()},${ne.lng()})`;
  const q=kind==='cafe'?`[out:json][timeout:25];(nwr["amenity"="cafe"]${box};);out center 250;`:`[out:json][timeout:25];(nwr["amenity"="fast_food"]["street_vendor"="yes"]${box};nwr["amenity"~"fast_food|restaurant|cafe"]["name"~"truck|ترك",i]${box};nwr["cuisine"~"food_truck"]${box};nwr["amenity"="food_court"]${box};);out center 250;`;
- try{const j=await overpass(q);placeM[kind].forEach(m=>m.setMap(null));placeM[kind]=[];if(!S.layers[kind])return;
+ status(t().sPlaces);
+ try{const j=await overpass(q);status(S.cams.length?t().sCams(S.cams.length):'');placeM[kind].forEach(m=>m.setMap(null));placeM[kind]=[];if(!S.layers[kind])return;
   if(!j.elements.length){toast(`<b>${t().noPlaces}</b>`);return}
   j.elements.forEach(e=>{const la=e.lat||e.center&&e.center.lat,lo=e.lon||e.center&&e.center.lon;if(!la)return;const n=e.tags&&(S.lang==='ar'&&e.tags['name:ar']||e.tags.name||e.tags['name:en'])||(kind==='cafe'?t().cafe:t().truck);
    const m=new G.Marker({map,position:{lat:la,lng:lo},title:n,icon:{path:G.SymbolPath.CIRCLE,scale:9,fillColor:kind==='cafe'?'#8b5e34':'#0f8a5f',fillOpacity:1,strokeColor:'#fff',strokeWeight:2},label:{text:kind==='cafe'?'C':'F',color:'#fff',fontSize:'11px',fontWeight:'700'}});
-   m.addListener('click',()=>toast(`<b>${esc(n)}</b>${esc(e.tags&&e.tags.opening_hours||'')}<div class="row"><a href="https://www.google.com/maps/dir/?api=1&destination=${la},${lo}&travelmode=driving" target="_blank" rel="noopener">${t().openG}</a><button data-route="${la},${lo}">${t().nav}</button></div>`));placeM[kind].push(m)})}catch(e){toast(`<b>${t().noPlaces}</b>`)}}
+   m.addListener('click',()=>toast(`<b>${esc(n)}</b>${esc(e.tags&&e.tags.opening_hours||'')}<div class="row"><a href="https://www.google.com/maps/dir/?api=1&destination=${la},${lo}&travelmode=driving" target="_blank" rel="noopener">${t().openG}</a><button data-route="${la},${lo}">${t().nav}</button></div>`));placeM[kind].push(m)})}catch(e){status(t().sPlaceErr)}}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(h){const x=$('toast');x.innerHTML=h;x.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>x.classList.remove('show'),12000)}
 // ---------- map ----------

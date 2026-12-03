@@ -100,9 +100,10 @@ function labels(){const x=t();document.documentElement.lang=S.lang;document.docu
 function beep(f=880,ms=180,n=2){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();for(let i=0;i<n;i++){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;o.connect(g);g.connect(actx.destination);const s=actx.currentTime+i*(ms+90)/1000;g.gain.setValueAtTime(.25,s);g.gain.exponentialRampToValueAtTime(.001,s+ms/1000);o.start(s);o.stop(s+ms/1000)}}catch(e){}}
 function say(s){if(!S.voice)return;try{const u=new SpeechSynthesisUtterance(s);u.lang=S.lang==='ar'?'ar-SA':'en-US';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 // ---------- data from OpenStreetMap (Overpass) ----------
-const OV=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
-async function overpass(q,ms=45000){let err;for(let k=0;k<2;k++)for(const u of OV){const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);
-  try{const r=await fetch(u+'?data='+encodeURIComponent(q),{signal:c.signal});clearTimeout(tm);if(!r.ok)throw new Error(r.status);return await r.json()}catch(e){clearTimeout(tm);err=e}}throw err}
+const OV=['https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.openstreetmap.fr/api/interpreter'];
+async function overpass(q,ms=45000){const ctl=[],one=u=>{const c=new AbortController();ctl.push(c);const tm=setTimeout(()=>c.abort(),ms);
+  return fetch(u+'?data='+encodeURIComponent(q),{signal:c.signal}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{clearTimeout(tm);if(!j||!Array.isArray(j.elements))throw new Error('bad');return j})};
+ try{return await Promise.any(OV.map(one))}finally{ctl.forEach(c=>{try{c.abort()}catch(e){}})}}
 async function loadCams(){const c=store.get('drive.cams',null);if(c&&c.t>Date.now()-7*864e5&&c.d&&c.d.length){S.cams=c.d;status(t().sCams(S.cams.length));drawCams();return}
  status(t().sLoad);try{const j=await overpass('[out:json][timeout:60];node["highway"="speed_camera"](22.5,51.4,26.3,56.6);out;',80000);
   S.cams=j.elements.map(e=>[+e.lat.toFixed(5),+e.lon.toFixed(5),e.tags&&parseInt(e.tags.maxspeed)||0]);store.set('drive.cams',{t:Date.now(),d:S.cams});status(t().sCams(S.cams.length));drawCams()}

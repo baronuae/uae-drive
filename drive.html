@@ -76,12 +76,12 @@ const T={en:{speed:'Speed',limit:'Limit',cam:'Next camera',go:'Start GPS',stop:'
   buf:['Warn at limit','Warn at +10','Warn at +20'],ahead:'ahead',none:'None near',camIn:m=>`Speed camera in ${m} metres`,camLim:l=>`Limit ${l}`,over:'Slow down',
   sGps:'Waiting for GPS…',sNoGps:'This device or browser did not give a location. Allow location for this site and press Start GPS again.',sIdle:'Press Start GPS. Keep the phone in a holder and do not touch it while driving.',
   sCams:n=>`${n} speed cameras loaded from OpenStreetMap. Locations can be missing or out of date.`,sCamErr:'Could not load speed cameras now. They will be tried again.',sLoad:'Loading speed cameras…',
-  tapDest:'Tap the map where you want to go.',route:(d,t)=>`Route: ${d}, ${t}`,openG:'Start in Google Maps',clear:'Clear',nav:'Navigate here',noPlaces:'None found on OpenStreetMap in this area.',zoomIn:'Zoom in to load places.',sPlaces:'Loading places from OpenStreetMap…',sPlaceErr:'Could not load places now. Move the map to try again.',mapErr:'The Google map could not load. Check the internet connection.'},
+  tapDest:'Tap the map where you want to go.',route:(d,t)=>`Route: ${d}, ${t}`,openG:'Start in Google Maps',clear:'Clear',nav:'Navigate here',noPlaces:'None found on OpenStreetMap in this area.',zoomIn:'Zoom in to load places.',sPlaces:'Loading places for the whole UAE from OpenStreetMap. The first time can take a minute…',sPlaceErr:'Could not load places now. Tap the button again in a minute.',sGot:(n,k)=>`${n} ${k==='cafe'?'cafés':'food truck places'} loaded and saved on this phone for a week.`,mapErr:'The Google map could not load. Check the internet connection.'},
  ar:{speed:'السرعة',limit:'الحد',cam:'الرادار القادم',go:'تشغيل GPS',stop:'إيقاف GPS',follow:'تتبّع موقعي',voice:'الصوت',cams:'الرادارات',cafe:'مقاهي',truck:'عربات الطعام',traffic:'الزحام',dest:'تحديد الوجهة',
   buf:['تنبيه عند الحد','تنبيه عند +10','تنبيه عند +20'],ahead:'أمامك',none:'لا يوجد قريب',camIn:m=>`رادار بعد ${m} متر`,camLim:l=>`الحد ${l}`,over:'خفّف السرعة',
   sGps:'بانتظار إشارة GPS…',sNoGps:'لم يحصل المتصفح على الموقع. اسمح بالموقع لهذا الموقع ثم اضغط تشغيل GPS.',sIdle:'اضغط تشغيل GPS. ثبّت الهاتف في الحامل ولا تلمسه أثناء القيادة.',
   sCams:n=>`تم تحميل ${n} رادار من OpenStreetMap. قد تكون بعض المواقع ناقصة أو قديمة.`,sCamErr:'تعذّر تحميل الرادارات الآن. ستُعاد المحاولة.',sLoad:'جارٍ تحميل الرادارات…',
-  tapDest:'اضغط على الخريطة في المكان الذي تريد الذهاب إليه.',route:(d,t)=>`المسار: ${d}، ${t}`,openG:'ابدأ في خرائط Google',clear:'مسح',nav:'اذهب إلى هنا',noPlaces:'لا توجد أماكن في OpenStreetMap هنا.',zoomIn:'قرّب الخريطة لتحميل الأماكن.',sPlaces:'جارٍ تحميل الأماكن…',sPlaceErr:'تعذّر تحميل الأماكن الآن. حرّك الخريطة للمحاولة مجدداً.',mapErr:'تعذّر تحميل خريطة Google. تحقق من الاتصال.'}};
+  tapDest:'اضغط على الخريطة في المكان الذي تريد الذهاب إليه.',route:(d,t)=>`المسار: ${d}، ${t}`,openG:'ابدأ في خرائط Google',clear:'مسح',nav:'اذهب إلى هنا',noPlaces:'لا توجد أماكن في OpenStreetMap هنا.',zoomIn:'قرّب الخريطة لتحميل الأماكن.',sPlaces:'جارٍ تحميل الأماكن لكل الإمارات. أول مرة قد تأخذ دقيقة…',sPlaceErr:'تعذّر تحميل الأماكن الآن. اضغط الزر مرة أخرى بعد دقيقة.',sGot:(n,k)=>`تم تحميل ${n} ${k==='cafe'?'مقهى':'موقع عربات طعام'} وحفظها على الهاتف لمدة أسبوع.`,mapErr:'تعذّر تحميل خريطة Google. تحقق من الاتصال.'}};
 const store={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const S={lang:store.get('drive.lang','en'),voice:store.get('drive.voice',true),buf:store.get('drive.buf',0),follow:true,watch:null,pos:null,head:null,kmh:null,limit:null,cams:[],alerted:{},lastLimAt:null,lastOver:0,dest:false,layers:{cam:true,cafe:false,truck:false,traffic:false}};
 let map=null,G=null,me=null,acc=null,camM=[],placeM={cafe:[],truck:[]},traffic=null,dirR=null,destM=null,wake=null,actx=null;
@@ -101,25 +101,29 @@ function beep(f=880,ms=180,n=2){try{actx=actx||new (window.AudioContext||window.
 function say(s){if(!S.voice)return;try{const u=new SpeechSynthesisUtterance(s);u.lang=S.lang==='ar'?'ar-SA':'en-US';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 // ---------- data from OpenStreetMap (Overpass) ----------
 const OV=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
-async function overpass(q,ms=30000){const one=u=>{const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);return fetch(u+'?data='+encodeURIComponent(q),{signal:c.signal}).then(r=>{clearTimeout(tm);if(!r.ok)throw new Error(r.status);return r.json()})};
- return Promise.any(OV.map(one))}
+async function overpass(q,ms=45000){let err;for(let k=0;k<2;k++)for(const u of OV){const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);
+  try{const r=await fetch(u+'?data='+encodeURIComponent(q),{signal:c.signal});clearTimeout(tm);if(!r.ok)throw new Error(r.status);return await r.json()}catch(e){clearTimeout(tm);err=e}}throw err}
 async function loadCams(){const c=store.get('drive.cams',null);if(c&&c.t>Date.now()-7*864e5&&c.d&&c.d.length){S.cams=c.d;status(t().sCams(S.cams.length));drawCams();return}
- status(t().sLoad);try{const j=await overpass('[out:json][timeout:60];node["highway"="speed_camera"](22.5,51.4,26.3,56.6);out;',70000);
+ status(t().sLoad);try{const j=await overpass('[out:json][timeout:60];node["highway"="speed_camera"](22.5,51.4,26.3,56.6);out;',80000);
   S.cams=j.elements.map(e=>[+e.lat.toFixed(5),+e.lon.toFixed(5),e.tags&&parseInt(e.tags.maxspeed)||0]);store.set('drive.cams',{t:Date.now(),d:S.cams});status(t().sCams(S.cams.length));drawCams()}
  catch(e){status(t().sCamErr);setTimeout(loadCams,60000)}}
 async function loadLimit(){const p=S.pos;if(!p)return;if(S.lastLimAt&&dist(p.lat,p.lng,S.lastLimAt.lat,S.lastLimAt.lng)<250&&Date.now()-S.lastLimAt.t<45000)return;S.lastLimAt={lat:p.lat,lng:p.lng,t:Date.now()};
  try{const j=await overpass(`[out:json][timeout:10];way(around:30,${p.lat},${p.lng})["highway"]["maxspeed"];out tags;`);const v=j.elements.map(e=>parseInt(e.tags.maxspeed)).filter(n=>n>0);
   if(v.length){const c={};v.forEach(n=>c[n]=(c[n]||0)+1);S.limit=+Object.keys(c).sort((a,b)=>c[b]-c[a]||b-a)[0]}else S.limit=null;paint()}catch(e){}}
-async function loadPlaces(kind){if(!map)return;const b=map.getBounds();if(!b)return;const ne=b.getNorthEast(),sw=b.getSouthWest();
- if(dist(sw.lat(),sw.lng(),ne.lat(),ne.lng())>60000){toast(`<b>${t().zoomIn}</b>`);return}
- const box=`(${sw.lat()},${sw.lng()},${ne.lat()},${ne.lng()})`;
- const q=kind==='cafe'?`[out:json][timeout:25];(nwr["amenity"="cafe"]${box};);out center 250;`:`[out:json][timeout:25];(nwr["amenity"="fast_food"]["street_vendor"="yes"]${box};nwr["amenity"~"fast_food|restaurant|cafe"]["name"~"truck|ترك",i]${box};nwr["cuisine"~"food_truck"]${box};nwr["amenity"="food_court"]${box};);out center 250;`;
- status(t().sPlaces);
- try{const j=await overpass(q);status(S.cams.length?t().sCams(S.cams.length):'');placeM[kind].forEach(m=>m.setMap(null));placeM[kind]=[];if(!S.layers[kind])return;
-  if(!j.elements.length){toast(`<b>${t().noPlaces}</b>`);return}
-  j.elements.forEach(e=>{const la=e.lat||e.center&&e.center.lat,lo=e.lon||e.center&&e.center.lon;if(!la)return;const n=e.tags&&(S.lang==='ar'&&e.tags['name:ar']||e.tags.name||e.tags['name:en'])||(kind==='cafe'?t().cafe:t().truck);
-   const m=new G.Marker({map,position:{lat:la,lng:lo},title:n,icon:{path:G.SymbolPath.CIRCLE,scale:9,fillColor:kind==='cafe'?'#8b5e34':'#0f8a5f',fillOpacity:1,strokeColor:'#fff',strokeWeight:2},label:{text:kind==='cafe'?'C':'F',color:'#fff',fontSize:'11px',fontWeight:'700'}});
-   m.addListener('click',()=>toast(`<b>${esc(n)}</b>${esc(e.tags&&e.tags.opening_hours||'')}<div class="row"><a href="https://www.google.com/maps/dir/?api=1&destination=${la},${lo}&travelmode=driving" target="_blank" rel="noopener">${t().openG}</a><button data-route="${la},${lo}">${t().nav}</button></div>`));placeM[kind].push(m)})}catch(e){status(t().sPlaceErr)}}
+const BOX='(22.5,51.4,26.3,56.6)',PQ={cafe:`[out:json][timeout:120];nwr["amenity"="cafe"]${BOX};out center tags;`,
+ truck:`[out:json][timeout:120];(nwr["amenity"="fast_food"]["street_vendor"="yes"]${BOX};nwr["amenity"~"fast_food|restaurant|cafe"]["name"~"truck|ترك",i]${BOX};nwr["cuisine"~"food_truck"]${BOX};nwr["amenity"="food_court"]${BOX};);out center tags;`};
+const PL={cafe:null,truck:null},PLoad={};
+async function loadPlaces(kind){if(PL[kind]){drawPlaces(kind);return}if(PLoad[kind])return;
+ const c=store.get('drive.pl.'+kind,null);if(c&&c.t>Date.now()-7*864e5&&c.d){PL[kind]=c.d;drawPlaces(kind);return}
+ PLoad[kind]=true;status(t().sPlaces);
+ try{const j=await overpass(PQ[kind],120000);PL[kind]=j.elements.map(e=>{const la=e.lat||e.center&&e.center.lat,lo=e.lon||e.center&&e.center.lon,g=e.tags||{};return la?[+la.toFixed(5),+lo.toFixed(5),(g.name||g['name:en']||'').slice(0,50),(g['name:ar']||'').slice(0,50)]:null}).filter(Boolean);
+  store.set('drive.pl.'+kind,{t:Date.now(),d:PL[kind]});status(t().sGot(PL[kind].length,kind));drawPlaces(kind)}
+ catch(e){status(t().sPlaceErr)}PLoad[kind]=false}
+function drawPlaces(kind){placeM[kind].forEach(m=>m.setMap(null));placeM[kind]=[];if(!map||!S.layers[kind]||!PL[kind])return;const b=map.getBounds();if(!b)return;
+ const inb=PL[kind].filter(p=>b.contains({lat:p[0],lng:p[1]}));if(!inb.length){if(kind==='truck')toast(`<b>${t().noPlaces}</b>`);return}
+ const step=Math.ceil(inb.length/250);inb.filter((p,i)=>i%step===0).forEach(p=>{const n=(S.lang==='ar'&&p[3])||p[2]||p[3]||(kind==='cafe'?t().cafe:t().truck);
+  const m=new G.Marker({map,position:{lat:p[0],lng:p[1]},title:n,icon:{path:G.SymbolPath.CIRCLE,scale:9,fillColor:kind==='cafe'?'#8b5e34':'#0f8a5f',fillOpacity:1,strokeColor:'#fff',strokeWeight:2},label:{text:kind==='cafe'?'C':'F',color:'#fff',fontSize:'11px',fontWeight:'700'}});
+  m.addListener('click',()=>toast(`<b>${esc(n)}</b><div class="row"><a href="https://www.google.com/maps/dir/?api=1&destination=${p[0]},${p[1]}&travelmode=driving" target="_blank" rel="noopener">${t().openG}</a><button data-route="${p[0]},${p[1]}">${t().nav}</button></div>`));placeM[kind].push(m)})}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(h){const x=$('toast');x.innerHTML=h;x.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>x.classList.remove('show'),12000)}
 // ---------- map ----------
@@ -130,7 +134,7 @@ function initMap(){G=window.google.maps;const home=S.pos||store.get('drive.last'
  map=new G.Map($('map'),{center:home,zoom:13,disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy',clickableIcons:false});
  me=new G.Marker({map,position:home,zIndex:999,visible:!!S.pos,icon:{path:G.SymbolPath.FORWARD_CLOSED_ARROW,scale:7,fillColor:'#1a73e8',fillOpacity:1,strokeColor:'#fff',strokeWeight:2,rotation:0}});
  acc=new G.Circle({map,center:home,radius:0,strokeOpacity:0,fillColor:'#1a73e8',fillOpacity:.12,clickable:false});
- let tm;map.addListener('idle',()=>{clearTimeout(tm);tm=setTimeout(()=>{drawCams();['cafe','truck'].forEach(k=>S.layers[k]&&loadPlaces(k))},400)});
+ let tm;map.addListener('idle',()=>{clearTimeout(tm);tm=setTimeout(()=>{drawCams();['cafe','truck'].forEach(k=>S.layers[k]&&drawPlaces(k))},400)});
  map.addListener('dragstart',()=>{if(S.follow){S.follow=false;labels()}});
  map.addListener('click',e=>{if(!S.dest)return;S.dest=false;labels();route(e.latLng.lat(),e.latLng.lng())});
  dirR=new G.DirectionsRenderer({map,suppressMarkers:true,preserveViewport:true,polylineOptions:{strokeColor:'#1a73e8',strokeWeight:6,strokeOpacity:.8}});
@@ -171,7 +175,7 @@ $('voice').onclick=()=>{S.voice=!S.voice;store.set('drive.voice',S.voice);labels
 $('buf').onchange=e=>{S.buf=+e.target.value;store.set('drive.buf',S.buf);paint()};
 $('lang').onclick=()=>{S.lang=S.lang==='en'?'ar':'en';store.set('drive.lang',S.lang);labels();status(S.watch!=null?t().sGps:t().sIdle)};
 $('l-cam').onclick=()=>{S.layers.cam=!S.layers.cam;labels();drawCams()};
-['cafe','truck'].forEach(k=>$('l-'+k).onclick=()=>{S.layers[k]=!S.layers[k];labels();if(S.layers[k])loadPlaces(k);else{placeM[k].forEach(m=>m.setMap(null));placeM[k]=[]}});
+['cafe','truck'].forEach(k=>$('l-'+k).onclick=()=>{S.layers[k]=!S.layers[k];labels();if(S.layers[k]){PLoad[k]=false;loadPlaces(k)}else{placeM[k].forEach(m=>m.setMap(null));placeM[k]=[]}});
 $('l-traffic').onclick=()=>{S.layers.traffic=!S.layers.traffic;labels();if(!map)return;traffic=traffic||new G.TrafficLayer();traffic.setMap(S.layers.traffic?map:null)};
 $('l-dest').onclick=()=>{S.dest=!S.dest;labels();if(S.dest)toast(`<b>${t().tapDest}</b>`)};
 $('toast').addEventListener('click',e=>{const r=e.target.closest('[data-route]'),c=e.target.closest('[data-clear]');if(r){const[a,b]=r.dataset.route.split(',').map(Number);route(a,b)}else if(c){if(destM)destM.setMap(null);destM=null;if(dirR)dirR.set('directions',null);$('toast').classList.remove('show')}});

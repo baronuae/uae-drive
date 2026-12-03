@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مواقف الإمارات</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quick, calm helper you open next to the car
+   IDEA: the blue parking sign with a ticket stub
+   LAYOUT: car + emirate on top, the SMS ticket as the big card, timer, then where I parked */
+:root{color-scheme:light dark;--bg:light-dark(#eef3f8,#0e1520);--card:light-dark(#fff,#18212e);--ink:light-dark(#10223a,#e9eff7);--soft:light-dark(#5d6d82,#9eadc2);--line:light-dark(#d8e1ec,#2a3648);--blue:#1356c5;--blue2:#0d3f94;--ok:#14894e;--warn:#d9480f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip;padding-bottom:40px}
+button,input,select{font:inherit;color:inherit}
+header{background:linear-gradient(160deg,var(--blue),var(--blue2));color:#fff;padding:18px 16px 22px}
+.hd{display:flex;align-items:center;gap:12px;max-width:720px;margin:auto}
+.sign{width:52px;height:52px;border-radius:12px;background:#fff;color:var(--blue);display:grid;place-items:center;font:700 34px/1 Arial,sans-serif;flex:none}
+h1{margin:0;font-size:26px;line-height:1.1}
+.hd p{margin:2px 0 0;opacity:.85;font-size:14px}
+.lang{margin-inline-start:auto;border:1px solid #ffffff66;background:transparent;color:#fff;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
+main{max-width:720px;margin:-12px auto 0;padding:0 12px;display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+h2{margin:0 0 10px;font-size:17px}
+label{display:grid;gap:4px;font-size:13px;color:var(--soft)}
+input,select{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px;font-size:16px;color:var(--ink);width:100%}
+input:focus,select:focus,button:focus-visible{outline:3px solid #4d8dff;outline-offset:1px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.ems{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.em{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.em[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.cars{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.car{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;min-height:40px;padding:0 10px;cursor:pointer;font-size:14px}
+.car[aria-pressed=true]{border-color:var(--blue);color:var(--blue);font-weight:700}
+.rules{display:grid;gap:6px;font-size:14px}
+.rules div{display:flex;gap:8px}.rules b{flex:none;min-width:92px;color:var(--soft);font-weight:600}
+.ticket{border:2px dashed var(--blue);border-radius:16px;padding:14px;background:light-dark(#f3f7ff,#132036)}
+.to{font-size:13px;color:var(--soft)}
+.msg{font:700 clamp(22px,6vw,30px)/1.3 ui-monospace,Menlo,monospace;direction:ltr;text-align:center;margin:8px 0;letter-spacing:.5px;overflow-wrap:anywhere}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{flex:1;min-height:52px;border:0;border-radius:14px;background:var(--blue);color:#fff;font-weight:700;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none;padding:0 14px}
+.btn.alt{background:var(--card);color:var(--ink);border:1.5px solid var(--line);font-weight:600;font-size:15px}
+.btn.green{background:var(--ok)}
+.note{font-size:13px;color:var(--soft);margin:8px 0 0}
+.warn{color:var(--warn);font-weight:600}
+.hrs{display:flex;gap:6px;flex-wrap:wrap}
+.hr{min-width:52px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font-weight:700}
+.hr[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.timer{text-align:center}
+.clock{font:700 clamp(40px,12vw,64px)/1 ui-monospace,Menlo,monospace;direction:ltr;margin:6px 0}
+.bar{height:10px;background:var(--bg);border-radius:6px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .5s}
+.timer.late .clock{color:var(--warn)}.timer.late .bar i{background:var(--warn)}
+.links{display:grid;gap:8px}
+.links a{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink);text-decoration:none;font-size:15px}
+.links a span{color:var(--soft);font-size:13px}
+.hidden{display:none!important}
+footer{max-width:720px;margin:14px auto 0;padding:0 16px;font-size:12px;color:var(--soft);text-align:center}
+</style>
+</head>
+<body>
+<header><div class="hd"><div class="sign" aria-hidden="true">P</div><div><h1 data-t="title">مواقف الإمارات</h1><p data-t="sub">ادفع المواقف برسالة، وقّت، واحفظ مكان سيارتك</p></div><button class="lang" id="lang">English</button></div></header>
+<main>
+  <section class="card">
+    <h2 data-t="where">وين بتوقف؟</h2>
+    <div class="ems" id="ems"></div>
+  </section>
+
+  <section class="card">
+    <h2 data-t="car">سيارتي</h2>
+    <div class="g2">
+      <label><span data-t="plateEm">إمارة اللوحة</span><select id="pEm"></select></label>
+      <label><span data-t="plateCode">رمز اللوحة (حرف/رقم)</span><input id="pCode" placeholder="A / 5 / 13" autocomplete="off" dir="ltr"></label>
+      <label><span data-t="plateNum">رقم اللوحة</span><input id="pNum" inputmode="numeric" placeholder="12345" autocomplete="off" dir="ltr"></label>
+    </div>
+    <div class="cars" id="cars"></div>
+    <div class="btns" style="margin-top:8px"><button class="btn alt" id="saveCar" data-t="saveCar">حفظ السيارة</button></div>
+  </section>
+
+  <section class="card" id="payCard">
+    <h2 id="emTitle"></h2>
+    <div class="rules" id="rules"></div>
+    <div id="opts" style="margin-top:12px;display:grid;gap:10px"></div>
+    <div class="ticket" id="ticket" style="margin-top:12px">
+      <div class="to" id="toLine"></div>
+      <div class="msg" id="msg"></div>
+      <div class="btns">
+        <a class="btn" id="send" href="#" data-t="send">ادفع برسالة SMS</a>
+        <button class="btn alt" id="copy" data-t="copy">نسخ</button>
+      </div>
+      <div class="btns" style="margin-top:8px" id="extRow"><a class="btn alt" id="ext" href="#"></a><a class="btn alt" id="wa" href="#" target="_blank" rel="noopener">WhatsApp</a></div>
+      <p class="note" id="tnote"></p>
+    </div>
+    <div id="noSms" class="hidden"></div>
+  </section>
+
+  <section class="card timer" id="timer">
+    <h2 data-t="timer">مؤقت الموقف</h2>
+    <div class="clock" id="clock">--:--</div>
+    <div class="bar"><i id="barI"></i></div>
+    <div class="note" id="endAt"></div>
+    <div class="btns" style="margin-top:10px"><button class="btn green" id="start" data-t="start">ابدأ المؤقت</button><button class="btn alt" id="stop" data-t="stop">إيقاف</button></div>
+    <p class="note" data-t="timerNote">ينبّهك بصوت واهتزاز قبل 10 دقائق من النهاية، والصفحة مفتوحة.</p>
+  </section>
+
+  <section class="card">
+    <h2 data-t="spot">وين وقفت؟</h2>
+    <label><span data-t="spotNote">ملاحظة (الطابق، رقم الموقف، قريب من…)</span><input id="spotNote" autocomplete="off"></label>
+    <div class="btns" style="margin-top:10px"><button class="btn alt" id="gps" data-t="saveGps">احفظ موقعي الآن</button><a class="btn alt hidden" id="goCar" href="#" target="_blank" rel="noopener" data-t="goCar">خذني لسيارتي</a></div>
+    <p class="note" id="spotInfo"></p>
+  </section>
+
+  <section class="card">
+    <h2 data-t="apps">التطبيقات الرسمية</h2>
+    <div class="links" id="links"></div>
+  </section>
+</main>
+<footer data-t="foot">المعلومات حسب المصادر الرسمية والأخبار حتى ديسمبر 2026. القواعد تتغير، والإشارة في الموقف هي المرجع دائماً. رسوم الرسالة تضاف لفاتورة الهاتف.</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const st={get(k,d){try{const v=localStorage.getItem('uaep.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('uaep.'+k,JSON.stringify(v))}catch(e){}}};
+const T={ar:{},en:{title:'UAE Parking',sub:'Pay by SMS, time it, and save where you parked',where:'Where are you parking?',car:'My car',plateEm:'Plate emirate',plateCode:'Plate code (letter/number)',plateNum:'Plate number',saveCar:'Save car',send:'Pay by SMS',copy:'Copy',timer:'Parking timer',start:'Start timer',stop:'Stop',timerNote:'Beeps and vibrates 10 minutes before the end while this page is open.',spot:'Where did I park?',spotNote:'Note (level, bay number, near…)',saveGps:'Save my location now',goCar:'Take me to my car',apps:'Official apps',foot:'Based on official sources and news up to December 2026. Rules change; the sign at the bay always wins. SMS charges go on your phone bill.'}};
+let L=st.get('lang','ar');
+const t=(ar,en)=>L==='ar'?ar:en;
+const EMS=[
+ {k:'DXB',ar:'دبي',en:'Dubai'},{k:'AUH',ar:'أبوظبي',en:'Abu Dhabi'},{k:'SHJ',ar:'الشارقة',en:'Sharjah'},{k:'AJM',ar:'عجمان',en:'Ajman'},
+ {k:'UAQ',ar:'أم القيوين',en:'Umm Al Quwain'},{k:'RAK',ar:'رأس الخيمة',en:'Ras Al Khaimah'},{k:'FUJ',ar:'الفجيرة',en:'Fujairah'}];
+const emName=k=>{const e=EMS.find(x=>x.k===k);return e?t(e.ar,e.en):k};
+// Rules per emirate where you park
+const R={
+ DXB:{sms:'7275',ext:'Y',wa:'971588009090',
+  rules:()=>[[t('الرسوم','Fees'),t('عادي 4 درهم/ساعة وممتاز 6 درهم/ساعة في الذروة (8–10 صباحاً و4–8 مساءً)، وأقل خارج الذروة','Standard AED 4/h, premium AED 6/h at peak (8–10am, 4–8pm); lower off-peak')],[t('أوقات الدفع','Paid hours'),t('الإثنين–السبت 8 صباحاً–10 مساءً (بعض المناطق 24/7)','Mon–Sat 8am–10pm (some zones 24/7)')],[t('مجاني','Free'),t('الأحد والعطل الرسمية','Sundays and public holidays')],[t('الجهة','Operator'),'Parkin / RTA']],
+  opts:['zone','hours'],hours:[0.5,1,2,3,4],
+  build:(c,o)=>(c.em==='DXB'?`${c.code}${c.num}`:`${c.em}${c.code} ${c.num}`)+` ${o.zone||'ZONE'} ${o.hours}`,
+  note:()=>t('رمز المنطقة مكتوب على اللوحة (مثل 335A). نصف ساعة متاحة في المنطقة A فقط. الرسالة 30 فلس. للتجديد أرسل Y.','Zone code is on the sign (e.g. 335A). Half hour only in zone A. SMS costs 30 fils. Send Y to extend.')},
+ AUH:{sms:'3009',ext:'E',
+  rules:()=>[[t('الرسوم','Fees'),t('عادي (أسود وفيروزي) 2 درهم/ساعة أو 15 لليوم — ممتاز (أبيض وفيروزي) 3 درهم/ساعة، أقصى 4 ساعات','Standard (black & turquoise) AED 2/h or 15/day — Premium (white & turquoise) AED 3/h, max 4 h')],[t('أوقات الدفع','Paid hours'),t('الإثنين–السبت 8 صباحاً–12 منتصف الليل','Mon–Sat 8am–midnight')],[t('مجاني','Free'),t('الأحد والعطل الرسمية','Sundays and public holidays')],[t('الجهة','Operator'),'Mawaqif / Q Mobility (Darb)']],
+  opts:['type','hours'],hours:[1,2,3,4,24],
+  build:(c,o)=>`${c.em}${c.code} ${c.num} ${o.type} ${o.hours}`,
+  note:()=>t('من خط اتصالات أو دو. S = عادي، P = ممتاز (حسب لون الرصيف). للتمديد أرسل E.','From an e& or du line. S = standard, P = premium (kerb colour). Send E to extend.')},
+ SHJ:{sms:'5566',
+  rules:()=>[[t('الرسوم','Fees'),t('1 ساعة 2 درهم · 2 ساعة 5 · 3 ساعات 8 · 5 ساعات 12','1 h AED 2 · 2 h 5 · 3 h 8 · 5 h 12')],[t('أوقات الدفع','Paid hours'),t('8 صباحاً–12 منتصف الليل في كل المناطق (من يوليو 2026)','8am–midnight in all zones (since July 2026)')],[t('مجاني','Free'),t('الجمعة والعطل، إلا مناطق اللوحة الزرقاء (7 أيام)','Fridays and holidays, except blue-sign 7-day zones')],[t('الجهة','Operator'),t('بلدية الشارقة','Sharjah Municipality')]],
+  opts:['kh','hours'],hours:[1,2,3,5],
+  build:(c,o)=>`${c.em} ${c.num}${o.kh?' KH':''} ${o.hours}`,
+  note:()=>t('للمستخدم العربي ابدأ الرسالة بحرف A. في خورفكان يضاف KH. تصلك رسالة تذكير قبل 10 دقائق.','Start with A for Arabic replies. In Khorfakkan add KH. You get a reminder 10 minutes before expiry.')},
+ AJM:{sms:'5155',ext:'Y',
+  rules:()=>[[t('الرسوم','Fees'),t('عادي 2 درهم/ساعة (1 لنصف ساعة) — VIP 6 درهم/ساعة','Regular AED 2/h (1 per 30 min) — VIP AED 6/h')],[t('مجاني','Free'),t('الجمعة والعطل الرسمية','Fridays and public holidays')],[t('الجهة','Operator'),t('بلدية عجمان','Ajman Municipality (MPDA)')]],
+  opts:[],hours:[1],
+  build:(c)=>`${c.em} ${c.code} ${c.num}`,
+  note:()=>t('التذكرة لساعة واحدة. للتمديد رد بـ Y قبل الانتهاء.','The ticket is for 1 hour. Reply Y before it ends to extend.')},
+};
+const NOSMS={
+ UAQ:()=>t('معظم المواقف العامة مجانية. في المناطق المدفوعة اتبع اللوحة أو العداد. ما لقيت رقم SMS رسمي موثوق.','Most public parking is free. In paid areas follow the sign or meter. No reliable official SMS number found.'),
+ RAK:()=>t('معظم شوارع رأس الخيمة مجانية. المواقف المدفوعة في المطار وبعض المناطق السياحية والتجارية: ادفع بالعداد أو التطبيق حسب اللوحة.','Most RAK streets are free. Paid parking is at the airport and some tourist and commercial areas: pay by meter or app as the sign says.'),
+ FUJ:()=>t('في المناطق المدفوعة ادفع بالعداد أو حسب تعليمات اللوحة. ما لقيت رقم SMS رسمي موثوق.','In paid areas pay at the meter or as the sign says. No reliable official SMS number found.')};
+const LINKS=[
+ ['Parkin (Dubai)','https://www.parkin.ae','دبي'],['RTA Dubai','https://www.rta.ae','دبي'],['Darb / Mawaqif','https://admobility.gov.ae/en/mawaqif','أبوظبي'],['TAMM','https://www.tamm.abudhabi','أبوظبي'],
+ ['Sharjah smsParking','https://ppd.shjmun.gov.ae','الشارقة'],['Sharjah Digital','https://www.sharjah.ae','الشارقة'],['Ajman Municipality','https://www.am.gov.ae','عجمان']];
+
+let em=st.get('em','DXB'),cars=st.get('cars',[]),carI=st.get('carI',0),o=st.get('opts',{zone:'',hours:1,type:'S',kh:false});
+const car=()=>({em:$('pEm').value,code:$('pCode').value.trim().toUpperCase().replace(/\s+/g,''),num:$('pNum').value.trim().replace(/\D/g,'')});
+function fillCar(c){if(!c)return;$('pEm').value=c.em;$('pCode').value=c.code||'';$('pNum').value=c.num||''}
+function i18n(){document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';$('lang').textContent=L==='ar'?'English':'العربية';
+ document.querySelectorAll('[data-t]').forEach(e=>{const k=e.dataset.t;if(!T.ar[k])T.ar[k]=e.textContent;e.textContent=L==='ar'?T.ar[k]:(T.en[k]||T.ar[k])})}
+function drawEms(){$('ems').innerHTML=EMS.map(e=>`<button class="em" aria-pressed="${e.k===em}" data-k="${e.k}">${t(e.ar,e.en)}</button>`).join('');
+ $('pEm').innerHTML=EMS.map(e=>`<option value="${e.k}">${e.k} · ${t(e.ar,e.en)}</option>`).join('')}
+function drawCars(){$('cars').innerHTML=cars.map((c,i)=>`<button class="car" aria-pressed="${i===carI}" data-i="${i}">${c.em} ${c.code} ${c.num}</button>`).join('')+(cars.length?`<button class="car" data-del="1">✕ ${t('حذف المختارة','Delete selected')}</button>`:'')}
+function opt(k,r){
+ if(k==='zone')return `<label><span>${t('رمز المنطقة من اللوحة','Zone code from the sign')}</span><input id="oZone" value="${(o.zone||'').replace(/"/g,'')}" placeholder="335A" dir="ltr" autocomplete="off"></label>`;
+ if(k==='type')return `<div><div class="to">${t('نوع الموقف (لون الرصيف)','Bay type (kerb colour)')}</div><div class="hrs">${[['S',t('عادي','Standard')],['P',t('ممتاز','Premium')]].map(([v,l])=>`<button class="hr" data-type="${v}" aria-pressed="${o.type===v}">${l}</button>`).join('')}</div></div>`;
+ if(k==='kh')return `<label style="display:flex;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="oKh" ${o.kh?'checked':''} style="width:22px;min-height:22px"> ${t('أنا في خورفكان','I am in Khorfakkan')}</label>`;
+ if(k==='hours')return `<div><div class="to">${t('المدة','Duration')}</div><div class="hrs">${r.hours.map(h=>`<button class="hr" data-h="${h}" aria-pressed="${+o.hours===h}">${h===0.5?t('½ ساعة','½ h'):h+(L==='ar'?' س':' h')}</button>`).join('')}</div></div>`;
+ return ''}
+function draw(){
+ const r=R[em];$('emTitle').textContent=emName(em);
+ if(!r){$('rules').innerHTML='';$('opts').innerHTML='';$('ticket').classList.add('hidden');$('noSms').classList.remove('hidden');$('noSms').innerHTML=`<p>${NOSMS[em]()}</p>`;return}
+ $('ticket').classList.remove('hidden');$('noSms').classList.add('hidden');
+ if(!r.hours.includes(+o.hours))o.hours=r.hours[0]===0.5?1:r.hours[0];
+ $('rules').innerHTML=r.rules().map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+ $('opts').innerHTML=r.opts.map(k=>opt(k,r)).join('');
+ const z=$('oZone');if(z)z.oninput=()=>{o.zone=z.value.trim().toUpperCase();st.set('opts',o);msg()};
+ const kh=$('oKh');if(kh)kh.onchange=()=>{o.kh=kh.checked;st.set('opts',o);msg()};
+ $('tnote').textContent=r.note();msg()}
+function msg(){
+ const r=R[em];if(!r)return;const c=car();const m=r.build(c,o);
+ const miss=!c.num||(em!=='SHJ'&&!c.code)||(r.opts.includes('zone')&&!o.zone);
+ $('msg').textContent=m;$('toLine').textContent=t('أرسل إلى ','Send to ')+r.sms;
+ $('send').href=miss?'#':`sms:${r.sms}?body=${encodeURIComponent(m)}`;
+ $('send').style.opacity=miss?.5:1;
+ if(miss)$('tnote').innerHTML=`<span class="warn">${t('أكمل بيانات اللوحة','Fill in the plate details')}${r.opts.includes('zone')?t(' ورمز المنطقة',' and the zone code'):''}.</span> `+r.note();else $('tnote').textContent=r.note();
+ const ext=$('ext');if(r.ext){$('extRow').classList.remove('hidden');ext.href=`sms:${r.sms}?body=${r.ext}`;ext.textContent=t('تمديد ('+r.ext+')','Extend ('+r.ext+')')}else $('extRow').classList.add('hidden');
+ const wa=$('wa');if(r.wa){wa.classList.remove('hidden');wa.href=`https://wa.me/${r.wa}?text=${encodeURIComponent(m)}`}else wa.classList.add('hidden')}
+
+$('ems').onclick=e=>{const b=e.target.closest('.em');if(!b)return;em=b.dataset.k;st.set('em',em);drawEms();fillCar(cars[carI]||car());draw()};
+['pEm','pCode','pNum'].forEach(id=>$(id).addEventListener('input',msg));$('pEm').addEventListener('change',msg);
+$('opts').onclick=e=>{const h=e.target.closest('[data-h]'),ty=e.target.closest('[data-type]');if(h){o.hours=+h.dataset.h;st.set('opts',o);draw()}if(ty){o.type=ty.dataset.type;st.set('opts',o);draw()}};
+$('saveCar').onclick=()=>{const c=car();if(!c.num)return;const i=cars.findIndex(x=>x.em===c.em&&x.num===c.num&&x.code===c.code);if(i<0){cars.push(c);carI=cars.length-1}else carI=i;st.set('cars',cars);st.set('carI',carI);drawCars()};
+$('cars').onclick=e=>{const b=e.target.closest('.car');if(!b)return;if(b.dataset.del){cars.splice(carI,1);carI=0;st.set('cars',cars);st.set('carI',0);drawCars();return}carI=+b.dataset.i;st.set('carI',carI);fillCar(cars[carI]);drawCars();msg()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('msg').textContent);$('copy').textContent=t('تم النسخ','Copied')}catch(e){$('copy').textContent=t('انسخ يدوياً','Copy by hand')}setTimeout(()=>$('copy').textContent=t('نسخ','Copy'),1500)};
+$('send').onclick=e=>{if($('send').getAttribute('href')==='#'){e.preventDefault();return}if(!timerOn())startTimer(+o.hours||1)};
+$('lang').onclick=()=>{L=L==='ar'?'en':'ar';st.set('lang',L);i18n();drawEms();drawCars();fillCar(cars[carI]||car());draw();tick();spot()};
+
+// Timer
+let tm=st.get('timer',null),beeped=false;
+const timerOn=()=>tm&&tm.end>Date.now();
+function startTimer(h){tm={start:Date.now(),end:Date.now()+h*3600000};beeped=false;st.set('timer',tm);tick()}
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,0.35,0.7].forEach(d=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.value=.2;o.start(a.currentTime+d);o.stop(a.currentTime+d+.22)})}catch(e){}try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}}
+function tick(){
+ if(!tm){$('clock').textContent='--:--';$('barI').style.width='0';$('endAt').textContent=t('اختر المدة واضغط ابدأ، أو يبدأ تلقائياً عند الدفع','Pick the duration and press start, or it starts when you pay');$('timer').classList.remove('late');return}
+ const left=tm.end-Date.now(),tot=tm.end-tm.start;const a=Math.abs(left),hh=Math.floor(a/3600000),mm=Math.floor(a%3600000/60000),ss=Math.floor(a%60000/1000);
+ $('clock').textContent=(left<0?'-':'')+(hh?hh+':':'')+String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');
+ $('barI').style.width=Math.max(0,Math.min(100,100*left/tot))+'%';
+ const end=new Date(tm.end).toLocaleTimeString(L==='ar'?'ar-AE-u-nu-latn':'en-GB',{hour:'2-digit',minute:'2-digit'});
+ $('endAt').textContent=left>0?t('ينتهي الساعة ','Ends at ')+end:t('انتهى الوقت! جدد أو حرك السيارة','Time is up! Extend or move the car');
+ $('timer').classList.toggle('late',left<600000);
+ if(left<600000&&left>0&&!beeped){beeped=true;beep()}}
+$('start').onclick=()=>{try{new (window.AudioContext||window.webkitAudioContext)().resume()}catch(e){}startTimer(+o.hours||1)};
+$('stop').onclick=()=>{tm=null;st.set('timer',null);tick()};
+setInterval(tick,1000);
+
+// Where I parked
+let sp=st.get('spot',null);
+function spot(){$('spotNote').value=sp&&sp.note||'';if(sp&&sp.lat){$('goCar').classList.remove('hidden');$('goCar').href=`https://www.google.com/maps/dir/?api=1&destination=${sp.lat},${sp.lng}&travelmode=walking`;$('spotInfo').textContent=t('محفوظ ','Saved ')+new Date(sp.at).toLocaleString(L==='ar'?'ar-AE-u-nu-latn':'en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'})}else{$('goCar').classList.add('hidden');$('spotInfo').textContent=''}}
+$('spotNote').oninput=()=>{sp=Object.assign(sp||{},{note:$('spotNote').value,at:(sp&&sp.at)||Date.now()});st.set('spot',sp)};
+$('gps').onclick=()=>{if(!navigator.geolocation){$('spotInfo').textContent=t('الموقع غير متاح في هذا المتصفح','Location is not available in this browser');return}
+ $('spotInfo').textContent=t('جاري تحديد الموقع…','Finding your location…');
+ navigator.geolocation.getCurrentPosition(p=>{sp=Object.assign(sp||{},{lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),at:Date.now()});st.set('spot',sp);spot()},
+  ()=>{$('spotInfo').textContent=t('ما قدرت أحدد الموقع. اسمح للموقع في Chrome، أو اكتب ملاحظة.','Could not get your location. Allow location in Chrome, or write a note.')},{enableHighAccuracy:true,timeout:15000})};
+
+$('links').innerHTML=LINKS.map(([n,u,e])=>`<a href="${u}" target="_blank" rel="noopener">${n}<span>${e}</span></a>`).join('');
+i18n();drawEms();drawCars();fillCar(cars[carI]||{em:'DXB',code:'',num:''});draw();tick();spot();
+}
+</script>
+</body>
+</html>

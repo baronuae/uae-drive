@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UAE Drive</title>
+<style>
+/* Layout: full-screen Google map, a dashboard strip at the bottom with speed, limit and next camera. */
+:root{color-scheme:dark;--bg:#0e2230;--card:#173646;--ink:#f1f6f8;--soft:#9db4be;--line:#2c4a57;--band:#f2d21b;--red:#e5175c;--ok:#34c491}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 system-ui,Segoe UI,Arial,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--band);outline-offset:2px}
+#app{display:flex;flex-direction:column;height:100%}
+#mapwrap{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0;background:#1b3340}
+.chips{position:absolute;left:8px;right:8px;top:8px;display:flex;gap:6px;flex-wrap:wrap;z-index:5;pointer-events:none}
+.chips button{pointer-events:auto;border:1.5px solid var(--line);background:var(--bg);border-radius:20px;min-height:40px;padding:0 12px;font-weight:600;font-size:13px}
+.chips button[aria-pressed="true"]{background:var(--band);color:#0e2230;border-color:var(--band)}
+#toast{position:absolute;left:8px;right:8px;bottom:66px;z-index:6;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;display:none}
+#toast.show{display:block}
+#toast b{display:block}
+#toast .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+#toast a,#toast button{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);text-decoration:none;font-weight:600;font-size:13px}
+#alert{position:absolute;left:0;right:0;bottom:8px;z-index:7;margin:0 8px;pointer-events:none;background:var(--red);color:#fff;border-radius:12px;padding:10px 14px;font-weight:700;font-size:18px;text-align:center;display:none}
+#alert.show{display:block}
+#dash{display:grid;grid-template-columns:1.2fr 1fr 1.3fr;gap:8px;padding:8px;background:var(--bg);border-top:1px solid var(--line)}
+.tile{background:var(--card);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:92px;text-align:center}
+.tile small{color:var(--soft);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+#spd{font:800 52px/1 system-ui,Arial,sans-serif;font-variant-numeric:tabular-nums}
+#dash.over .tile:first-child{background:var(--red)}
+#dash.over .tile:first-child small{color:#fff}
+.sign{width:66px;height:66px;border-radius:50%;background:#fff;border:7px solid #d5122b;color:#111;display:grid;place-items:center;font:800 24px/1 Arial,sans-serif;font-variant-numeric:tabular-nums}
+.sign.none{border-color:#7b8f98;color:#7b8f98;font-size:18px}
+#camd{font:800 26px/1.1 system-ui,Arial,sans-serif;font-variant-numeric:tabular-nums}
+#bar{display:flex;gap:8px;padding:0 8px 8px;background:var(--bg);align-items:center;flex-wrap:wrap}
+#bar button,#bar select{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font-weight:600}
+#go{background:var(--band)!important;color:#0e2230!important;border-color:var(--band)!important;flex:1;min-width:120px}
+#status{flex-basis:100%;font-size:12.5px;color:var(--soft)}
+[dir=rtl] .tile small{letter-spacing:0}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="mapwrap">
+  <div id="map" role="application" aria-label="Map"></div>
+  <div class="chips">
+   <button id="l-cam" aria-pressed="true"></button>
+   <button id="l-cafe" aria-pressed="false"></button>
+   <button id="l-truck" aria-pressed="false"></button>
+   <button id="l-traffic" aria-pressed="false"></button>
+   <button id="l-dest" aria-pressed="false"></button>
+  </div>
+  <div id="alert" role="alert"></div>
+  <div id="toast"></div>
+ </div>
+ <div id="dash">
+  <div class="tile"><small id="t-speed"></small><div id="spd">–</div><small>km/h</small></div>
+  <div class="tile"><small id="t-limit"></small><div class="sign none" id="lim">?</div></div>
+  <div class="tile"><small id="t-cam"></small><div id="camd">–</div><small id="camsub"></small></div>
+ </div>
+ <div id="bar">
+  <button id="go"></button>
+  <button id="follow" aria-pressed="true"></button>
+  <button id="voice" aria-pressed="true"></button>
+  <select id="buf" aria-label="Over-speed warning margin"></select>
+  <button id="lang"></button>
+  <div id="status" aria-live="polite"></div>
+ </div>
+</div>
+<script>
+{
+const KEY='AIzaSyDWqE6Y1h9BrZ1YriKmCzZAXa3s1nt4BFE';
+const $=id=>document.getElementById(id),RAD=Math.PI/180;
+const T={en:{speed:'Speed',limit:'Limit',cam:'Next camera',go:'Start GPS',stop:'Stop GPS',follow:'Follow me',voice:'Voice',cams:'Speed cameras',cafe:'Cafés',truck:'Food trucks',traffic:'Traffic',dest:'Set destination',
+  buf:['Warn at limit','Warn at +10','Warn at +20'],ahead:'ahead',none:'None near',camIn:m=>`Speed camera in ${m} metres`,camLim:l=>`Limit ${l}`,over:'Slow down',
+  sGps:'Waiting for GPS…',sNoGps:'This device or browser did not give a location. Allow location for this site and press Start GPS again.',sIdle:'Press Start GPS. Keep the phone in a holder and do not touch it while driving.',
+  sCams:n=>`${n} speed cameras loaded from OpenStreetMap. Locations can be missing or out of date.`,sCamErr:'Could not load speed cameras now. They will be tried again.',sLoad:'Loading speed cameras…',
+  tapDest:'Tap the map where you want to go.',route:(d,t)=>`Route: ${d}, ${t}`,openG:'Start in Google Maps',clear:'Clear',nav:'Navigate here',noPlaces:'None found on OpenStreetMap in this area.',zoomIn:'Zoom in to load places.',mapErr:'The Google map could not load. Check the internet connection.'},
+ ar:{speed:'السرعة',limit:'الحد',cam:'الرادار القادم',go:'تشغيل GPS',stop:'إيقاف GPS',follow:'تتبّع موقعي',voice:'الصوت',cams:'الرادارات',cafe:'مقاهي',truck:'عربات الطعام',traffic:'الزحام',dest:'تحديد الوجهة',
+  buf:['تنبيه عند الحد','تنبيه عند +10','تنبيه عند +20'],ahead:'أمامك',none:'لا يوجد قريب',camIn:m=>`رادار بعد ${m} متر`,camLim:l=>`الحد ${l}`,over:'خفّف السرعة',
+  sGps:'بانتظار إشارة GPS…',sNoGps:'لم يحصل المتصفح على الموقع. اسمح بالموقع لهذا الموقع ثم اضغط تشغيل GPS.',sIdle:'اضغط تشغيل GPS. ثبّت الهاتف في الحامل ولا تلمسه أثناء القيادة.',
+  sCams:n=>`تم تحميل ${n} رادار من OpenStreetMap. قد تكون بعض المواقع ناقصة أو قديمة.`,sCamErr:'تعذّر تحميل الرادارات الآن. ستُعاد المحاولة.',sLoad:'جارٍ تحميل الرادارات…',
+  tapDest:'اضغط على الخريطة في المكان الذي تريد الذهاب إليه.',route:(d,t)=>`المسار: ${d}، ${t}`,openG:'ابدأ في خرائط Google',clear:'مسح',nav:'اذهب إلى هنا',noPlaces:'لا توجد أماكن في OpenStreetMap هنا.',zoomIn:'قرّب الخريطة لتحميل الأماكن.',mapErr:'تعذّر تحميل خريطة Google. تحقق من الاتصال.'}};
+const store={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const S={lang:store.get('drive.lang','en'),voice:store.get('drive.voice',true),buf:store.get('drive.buf',0),follow:true,watch:null,pos:null,head:null,kmh:null,limit:null,cams:[],alerted:{},lastLimAt:null,lastOver:0,dest:false,layers:{cam:true,cafe:false,truck:false,traffic:false}};
+let map=null,G=null,me=null,acc=null,camM=[],placeM={cafe:[],truck:[]},traffic=null,dirR=null,destM=null,wake=null,actx=null;
+const t=()=>T[S.lang];
+const dist=(a,b,c,d)=>{const x=(d-b)*RAD*Math.cos((a+c)/2*RAD),y=(c-a)*RAD;return Math.hypot(x,y)*6371000};
+const bearing=(a,b,c,d)=>{const y=Math.sin((d-b)*RAD)*Math.cos(c*RAD),x=Math.cos(a*RAD)*Math.sin(c*RAD)-Math.sin(a*RAD)*Math.cos(c*RAD)*Math.cos((d-b)*RAD);return(Math.atan2(y,x)/RAD+360)%360};
+const angd=(a,b)=>Math.abs(((a-b)+540)%360-180);
+const fmtD=m=>m>=1000?(m/1000).toFixed(1)+' km':Math.round(m/10)*10+' m';
+function status(s){$('status').textContent=s}
+function labels(){const x=t();document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';
+ $('t-speed').textContent=x.speed;$('t-limit').textContent=x.limit;$('t-cam').textContent=x.cam;$('go').textContent=S.watch!=null?x.stop:x.go;$('follow').textContent=x.follow;$('voice').textContent=x.voice;
+ $('l-cam').textContent=x.cams;$('l-cafe').textContent=x.cafe;$('l-truck').textContent=x.truck;$('l-traffic').textContent=x.traffic;$('l-dest').textContent=x.dest;$('lang').textContent=S.lang==='en'?'عربي':'English';
+ $('buf').innerHTML=x.buf.map((b,i)=>`<option value="${i*10}"${S.buf===i*10?' selected':''}>${b}</option>`).join('');
+ $('follow').setAttribute('aria-pressed',S.follow);$('voice').setAttribute('aria-pressed',S.voice);
+ for(const k in S.layers)$('l-'+k).setAttribute('aria-pressed',S.layers[k]);$('l-dest').setAttribute('aria-pressed',S.dest);paint()}
+function beep(f=880,ms=180,n=2){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();for(let i=0;i<n;i++){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;o.connect(g);g.connect(actx.destination);const s=actx.currentTime+i*(ms+90)/1000;g.gain.setValueAtTime(.25,s);g.gain.exponentialRampToValueAtTime(.001,s+ms/1000);o.start(s);o.stop(s+ms/1000)}}catch(e){}}
+function say(s){if(!S.voice)return;try{const u=new SpeechSynthesisUtterance(s);u.lang=S.lang==='ar'?'ar-SA':'en-US';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+// ---------- data from OpenStreetMap (Overpass) ----------
+const OV=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+async function overpass(q){let err;for(const u of OV){try{const r=await fetch(u+'?data='+encodeURIComponent(q));if(!r.ok)throw new Error(r.status);return await r.json()}catch(e){err=e}}throw err}
+async function loadCams(){const c=store.get('drive.cams',null);if(c&&c.t>Date.now()-7*864e5&&c.d&&c.d.length){S.cams=c.d;status(t().sCams(S.cams.length));drawCams();return}
+ status(t().sLoad);try{const j=await overpass('[out:json][timeout:60];node["highway"="speed_camera"](22.5,51.4,26.3,56.6);out;');
+  S.cams=j.elements.map(e=>[+e.lat.toFixed(5),+e.lon.toFixed(5),e.tags&&parseInt(e.tags.maxspeed)||0]);store.set('drive.cams',{t:Date.now(),d:S.cams});status(t().sCams(S.cams.length));drawCams()}
+ catch(e){status(t().sCamErr);setTimeout(loadCams,60000)}}
+async function loadLimit(){const p=S.pos;if(!p)return;if(S.lastLimAt&&dist(p.lat,p.lng,S.lastLimAt.lat,S.lastLimAt.lng)<250&&Date.now()-S.lastLimAt.t<45000)return;S.lastLimAt={lat:p.lat,lng:p.lng,t:Date.now()};
+ try{const j=await overpass(`[out:json][timeout:10];way(around:30,${p.lat},${p.lng})["highway"]["maxspeed"];out tags;`);const v=j.elements.map(e=>parseInt(e.tags.maxspeed)).filter(n=>n>0);
+  if(v.length){const c={};v.forEach(n=>c[n]=(c[n]||0)+1);S.limit=+Object.keys(c).sort((a,b)=>c[b]-c[a]||b-a)[0]}else S.limit=null;paint()}catch(e){}}
+async function loadPlaces(kind){if(!map)return;const b=map.getBounds();if(!b)return;const ne=b.getNorthEast(),sw=b.getSouthWest();
+ if(dist(sw.lat(),sw.lng(),ne.lat(),ne.lng())>60000){toast(`<b>${t().zoomIn}</b>`);return}
+ const box=`(${sw.lat()},${sw.lng()},${ne.lat()},${ne.lng()})`;
+ const q=kind==='cafe'?`[out:json][timeout:25];(nwr["amenity"="cafe"]${box};);out center 250;`:`[out:json][timeout:25];(nwr["amenity"="fast_food"]["street_vendor"="yes"]${box};nwr["amenity"~"fast_food|restaurant|cafe"]["name"~"truck|ترك",i]${box};nwr["cuisine"~"food_truck"]${box};nwr["amenity"="food_court"]${box};);out center 250;`;
+ try{const j=await overpass(q);placeM[kind].forEach(m=>m.setMap(null));placeM[kind]=[];if(!S.layers[kind])return;
+  if(!j.elements.length){toast(`<b>${t().noPlaces}</b>`);return}
+  j.elements.forEach(e=>{const la=e.lat||e.center&&e.center.lat,lo=e.lon||e.center&&e.center.lon;if(!la)return;const n=e.tags&&(S.lang==='ar'&&e.tags['name:ar']||e.tags.name||e.tags['name:en'])||(kind==='cafe'?t().cafe:t().truck);
+   const m=new G.Marker({map,position:{lat:la,lng:lo},title:n,icon:{path:G.SymbolPath.CIRCLE,scale:9,fillColor:kind==='cafe'?'#8b5e34':'#0f8a5f',fillOpacity:1,strokeColor:'#fff',strokeWeight:2},label:{text:kind==='cafe'?'C':'F',color:'#fff',fontSize:'11px',fontWeight:'700'}});
+   m.addListener('click',()=>toast(`<b>${esc(n)}</b>${esc(e.tags&&e.tags.opening_hours||'')}<div class="row"><a href="https://www.google.com/maps/dir/?api=1&destination=${la},${lo}&travelmode=driving" target="_blank" rel="noopener">${t().openG}</a><button data-route="${la},${lo}">${t().nav}</button></div>`));placeM[kind].push(m)})}catch(e){toast(`<b>${t().noPlaces}</b>`)}}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(h){const x=$('toast');x.innerHTML=h;x.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>x.classList.remove('show'),12000)}
+// ---------- map ----------
+function drawCams(){if(!map)return;camM.forEach(m=>m.setMap(null));camM=[];if(!S.layers.cam)return;const b=map.getBounds();if(!b)return;
+ let n=0;for(const c of S.cams){if(n>=400)break;if(!b.contains({lat:c[0],lng:c[1]}))continue;n++;
+  camM.push(new G.Marker({map,position:{lat:c[0],lng:c[1]},clickable:false,zIndex:5,icon:{path:'M-9,-7 h18 v14 h-18 z',fillColor:'#f2d21b',fillOpacity:1,strokeColor:'#0e2230',strokeWeight:1.5,scale:1,labelOrigin:new G.Point(0,0)},label:{text:c[2]?String(c[2]):'●',color:'#0e2230',fontSize:'10px',fontWeight:'700'}}))}}
+function initMap(){G=window.google.maps;const home=S.pos||store.get('drive.last',{lat:24.4539,lng:54.3773});
+ map=new G.Map($('map'),{center:home,zoom:13,disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy',clickableIcons:false});
+ me=new G.Marker({map,position:home,zIndex:999,visible:!!S.pos,icon:{path:G.SymbolPath.FORWARD_CLOSED_ARROW,scale:7,fillColor:'#1a73e8',fillOpacity:1,strokeColor:'#fff',strokeWeight:2,rotation:0}});
+ acc=new G.Circle({map,center:home,radius:0,strokeOpacity:0,fillColor:'#1a73e8',fillOpacity:.12,clickable:false});
+ let tm;map.addListener('idle',()=>{clearTimeout(tm);tm=setTimeout(()=>{drawCams();['cafe','truck'].forEach(k=>S.layers[k]&&loadPlaces(k))},400)});
+ map.addListener('dragstart',()=>{if(S.follow){S.follow=false;labels()}});
+ map.addListener('click',e=>{if(!S.dest)return;S.dest=false;labels();route(e.latLng.lat(),e.latLng.lng())});
+ dirR=new G.DirectionsRenderer({map,suppressMarkers:true,preserveViewport:true,polylineOptions:{strokeColor:'#1a73e8',strokeWeight:6,strokeOpacity:.8}});
+ loadCams()}
+function route(la,lo){if(destM)destM.setMap(null);destM=new G.Marker({map,position:{lat:la,lng:lo},zIndex:900});const link=`<a href="https://www.google.com/maps/dir/?api=1&destination=${la},${lo}&travelmode=driving" target="_blank" rel="noopener">${t().openG}</a><button data-clear="1">${t().clear}</button>`;
+ if(!S.pos){toast(`<b>${la.toFixed(4)}, ${lo.toFixed(4)}</b><div class="row">${link}</div>`);return}
+ new G.DirectionsService().route({origin:S.pos,destination:{lat:la,lng:lo},travelMode:'DRIVING'},(r,st)=>{if(st==='OK'){dirR.setDirections(r);const l=r.routes[0].legs[0];toast(`<b>${t().route(l.distance.text,l.duration.text)}</b><div class="row">${link}</div>`)}else toast(`<b>${la.toFixed(4)}, ${lo.toFixed(4)}</b><div class="row">${link}</div>`)})}
+// ---------- GPS ----------
+function nextCam(){const p=S.pos;if(!p||!S.cams.length)return null;let best=null;for(const c of S.cams){if(Math.abs(c[0]-p.lat)>.03||Math.abs(c[1]-p.lng)>.035)continue;const d=dist(p.lat,p.lng,c[0],c[1]);if(d>3000)continue;
+  if(S.head!=null&&S.kmh>15&&d>60&&angd(bearing(p.lat,p.lng,c[0],c[1]),S.head)>40)continue;if(!best||d<best.d)best={c,d}}return best}
+function paint(){const x=t();$('spd').textContent=S.kmh==null?'–':Math.round(S.kmh);
+ const L=$('lim');if(S.limit){L.textContent=S.limit;L.classList.remove('none')}else{L.textContent='?';L.classList.add('none')}
+ const over=S.limit&&S.kmh!=null&&S.kmh>S.limit+S.buf+1;$('dash').classList.toggle('over',!!over);
+ const n=nextCam();if(n){$('camd').textContent=fmtD(n.d);$('camsub').textContent=(n.c[2]?x.camLim(n.c[2])+' · ':'')+x.ahead}else{$('camd').textContent='–';$('camsub').textContent=S.pos?x.none:''}
+ return{over,n}}
+function tick(){const{over,n}=paint();const A=$('alert');
+ if(n){const id=n.c[0]+','+n.c[1],trig=S.kmh>100?900:S.kmh>60?600:400;
+  if(n.d<trig&&!S.alerted[id]&&S.kmh>10){S.alerted[id]=Date.now();beep(1040,160,3);say(t().camIn(Math.round(n.d/50)*50)+(n.c[2]?'. '+t().camLim(n.c[2]):''))}
+  if(n.d<trig){A.textContent='📷 '+t().camIn(Math.round(n.d/10)*10)+(n.c[2]?' · '+t().camLim(n.c[2]):'');A.classList.add('show')}else A.classList.remove('show')}else A.classList.remove('show');
+ for(const k in S.alerted)if(Date.now()-S.alerted[k]>180000)delete S.alerted[k];
+ if(over&&Date.now()-S.lastOver>12000){S.lastOver=Date.now();beep(520,260,2);if(!n||n.d>900)say(t().over)}}
+function onPos(g){const c=g.coords,p={lat:c.latitude,lng:c.longitude},prev=S.pos,pt=S.pt||0,now=g.timestamp||Date.now();
+ let kmh=c.speed!=null&&c.speed>=0?c.speed*3.6:null;
+ if(prev&&now>pt){const d=dist(prev.lat,prev.lng,p.lat,p.lng),dt=(now-pt)/1000;if(kmh==null&&dt>0.5&&dt<10)kmh=d/dt*3.6;if(d>6)S.head=c.heading!=null&&!isNaN(c.heading)&&c.speed>1.5?c.heading:bearing(prev.lat,prev.lng,p.lat,p.lng)}
+ if(c.accuracy>80&&kmh!=null&&c.speed==null)kmh=S.kmh;
+ S.kmh=kmh==null?(S.kmh??0):(kmh<1.5?0:kmh);S.pos=p;S.pt=now;store.set('drive.last',p);
+ if(map){me.setVisible(true);me.setPosition(p);acc.setCenter(p);acc.setRadius(Math.min(c.accuracy||0,300));if(S.head!=null){const ic=me.getIcon();ic.rotation=S.head;me.setIcon(ic)}if(S.follow){map.panTo(p);if(map.getZoom()<14)map.setZoom(16)}}
+ tick();loadLimit()}
+function start(){if(!navigator.geolocation){status(t().sNoGps);return}status(t().sGps);beep(660,60,1);
+ S.watch=navigator.geolocation.watchPosition(onPos,()=>{status(t().sNoGps)},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+ try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}labels()}
+function stop(){if(S.watch!=null)navigator.geolocation.clearWatch(S.watch);S.watch=null;S.kmh=null;try{wake&&wake.release()}catch(e){}wake=null;status(t().sIdle);labels()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.watch!=null)try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}});
+// ---------- controls ----------
+$('go').onclick=()=>S.watch!=null?stop():start();
+$('follow').onclick=()=>{S.follow=!S.follow;if(S.follow&&S.pos&&map){map.panTo(S.pos);map.setZoom(16)}labels()};
+$('voice').onclick=()=>{S.voice=!S.voice;store.set('drive.voice',S.voice);labels();if(S.voice)say(t().voice)};
+$('buf').onchange=e=>{S.buf=+e.target.value;store.set('drive.buf',S.buf);paint()};
+$('lang').onclick=()=>{S.lang=S.lang==='en'?'ar':'en';store.set('drive.lang',S.lang);labels();status(S.watch!=null?t().sGps:t().sIdle)};
+$('l-cam').onclick=()=>{S.layers.cam=!S.layers.cam;labels();drawCams()};
+['cafe','truck'].forEach(k=>$('l-'+k).onclick=()=>{S.layers[k]=!S.layers[k];labels();if(S.layers[k])loadPlaces(k);else{placeM[k].forEach(m=>m.setMap(null));placeM[k]=[]}});
+$('l-traffic').onclick=()=>{S.layers.traffic=!S.layers.traffic;labels();if(!map)return;traffic=traffic||new G.TrafficLayer();traffic.setMap(S.layers.traffic?map:null)};
+$('l-dest').onclick=()=>{S.dest=!S.dest;labels();if(S.dest)toast(`<b>${t().tapDest}</b>`)};
+$('toast').addEventListener('click',e=>{const r=e.target.closest('[data-route]'),c=e.target.closest('[data-clear]');if(r){const[a,b]=r.dataset.route.split(',').map(Number);route(a,b)}else if(c){if(destM)destM.setMap(null);destM=null;if(dirR)dirR.set('directions',null);$('toast').classList.remove('show')}});
+labels();status(t().sIdle);
+window.__driveMap=()=>initMap();window.gm_authFailure=()=>status(t().mapErr);
+const s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+KEY+'&callback=__driveMap';s.async=true;s.onerror=()=>{status(t().mapErr);loadCams()};document.head.appendChild(s);
+window.__drive={S,onPos,nextCam,tick};
+}
+</script>
+</body>
+</html>

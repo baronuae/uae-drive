@@ -38,6 +38,18 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--band);outline-
 #go{background:var(--band)!important;color:#0e2230!important;border-color:var(--band)!important;flex:1;min-width:120px}
 #status{flex-basis:100%;font-size:12.5px;color:var(--soft)}
 [dir=rtl] .tile small{letter-spacing:0}
+#wx{position:absolute;right:8px;top:56px;z-index:5;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-size:16px}
+#wx .ic{font-size:20px;line-height:1}
+#wx.warn{background:#b8860b;border-color:#f2d21b;color:#fff}
+#wx.danger{background:var(--red);border-color:#fff;color:#fff}
+[dir=rtl] #wx{right:auto;left:8px}
+.wxd{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 12px;margin-top:6px;font-size:13.5px}
+.wxd span{color:var(--soft)}
+.wxh{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px}
+.wxh div{flex:0 0 auto;min-width:52px;text-align:center;background:var(--card);border-radius:10px;padding:5px 4px;font-size:12.5px}
+.wxh b{display:block;font-size:18px;margin:2px 0}
+.wxw{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--red);color:#fff;font-weight:700}
+.wxs{margin-top:6px;font-size:11.5px;color:var(--soft)}
 </style>
 </head>
 <body>
@@ -51,6 +63,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--band);outline-
    <button id="l-traffic" aria-pressed="false"></button>
    <button id="l-dest" aria-pressed="false"></button>
   </div>
+  <button id="wx" aria-label="Weather"><span class="ic">⛅</span><span id="wxt">–°</span></button>
   <div id="alert" role="alert"></div>
   <div id="toast"></div>
  </div>
@@ -76,12 +89,18 @@ const T={en:{speed:'Speed',limit:'Limit',cam:'Next camera',go:'Start GPS',stop:'
   buf:['Warn at limit','Warn at +10','Warn at +20'],ahead:'ahead',none:'None near',camIn:m=>`Speed camera in ${m} metres`,camLim:l=>`Limit ${l}`,over:'Slow down',
   sGps:'Waiting for GPS…',sNoGps:'This device or browser did not give a location. Allow location for this site and press Start GPS again.',sIdle:'Press Start GPS. Keep the phone in a holder and do not touch it while driving.',
   sCams:n=>`${n} speed cameras loaded from OpenStreetMap. Locations can be missing or out of date.`,sCamErr:'Could not load speed cameras now. They will be tried again.',sLoad:'Loading speed cameras…',
-  tapDest:'Tap the map where you want to go.',route:(d,t)=>`Route: ${d}, ${t}`,openG:'Start in Google Maps',clear:'Clear',nav:'Navigate here',noPlaces:'None found on OpenStreetMap in this area.',zoomIn:'Zoom in to load places.',sPlaces:'Loading places for the whole UAE from OpenStreetMap. The first time can take a minute…',sPlaceErr:'Could not load places now. Tap the button again in a minute.',sGot:(n,k)=>`${n} ${k==='cafe'?'cafés':'food truck places'} loaded and saved on this phone for a week.`,mapErr:'The Google map could not load. Check the internet connection.'},
+  tapDest:'Tap the map where you want to go.',route:(d,t)=>`Route: ${d}, ${t}`,openG:'Start in Google Maps',clear:'Clear',nav:'Navigate here',noPlaces:'None found on OpenStreetMap in this area.',zoomIn:'Zoom in to load places.',sPlaces:'Loading places for the whole UAE from OpenStreetMap. The first time can take a minute…',sPlaceErr:'Could not load places now. Tap the button again in a minute.',sGot:(n,k)=>`${n} ${k==='cafe'?'cafés':'food truck places'} loaded and saved on this phone for a week.`,mapErr:'The Google map could not load. Check the internet connection.',
+  wx:'Weather',wxFeels:'Feels like',wxHum:'Humidity',wxWind:'Wind',wxGust:'Gusts',wxVis:'Visibility',wxUv:'UV today',wxMaxMin:'Today',wxSun:'Sunrise / sunset',wxNext:'Next hours',wxSrc:'Weather data: Open-Meteo. Updated',wxErr:'Could not load the weather now. It will try again.',
+  wxFog:v=>`Fog: visibility ${v}. Slow down and keep your distance.`,wxFogSoon:h=>`Fog expected around ${h}. Take care on the road.`,wxWindW:g=>`Strong wind ${g} km/h: dust and sand may reduce visibility.`,wxRain:'Rain on the road: roads are slippery, slow down.',wxStorm:'Thunderstorm in the area: drive carefully.',wxHeat:t=>`Very hot (${t}°): check tyres and coolant, carry water.`,
+  wc:{0:'Clear',1:'Mainly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Fog',51:'Drizzle',53:'Drizzle',55:'Drizzle',61:'Rain',63:'Rain',65:'Heavy rain',80:'Showers',81:'Showers',82:'Heavy showers',95:'Thunderstorm',96:'Thunderstorm, hail',99:'Thunderstorm, hail'}},
  ar:{speed:'السرعة',limit:'الحد',cam:'الرادار القادم',go:'تشغيل GPS',stop:'إيقاف GPS',follow:'تتبّع موقعي',voice:'الصوت',cams:'الرادارات',cafe:'مقاهي',truck:'عربات الطعام',traffic:'الزحام',dest:'تحديد الوجهة',
   buf:['تنبيه عند الحد','تنبيه عند +10','تنبيه عند +20'],ahead:'أمامك',none:'لا يوجد قريب',camIn:m=>`رادار بعد ${m} متر`,camLim:l=>`الحد ${l}`,over:'خفّف السرعة',
   sGps:'بانتظار إشارة GPS…',sNoGps:'لم يحصل المتصفح على الموقع. اسمح بالموقع لهذا الموقع ثم اضغط تشغيل GPS.',sIdle:'اضغط تشغيل GPS. ثبّت الهاتف في الحامل ولا تلمسه أثناء القيادة.',
   sCams:n=>`تم تحميل ${n} رادار من OpenStreetMap. قد تكون بعض المواقع ناقصة أو قديمة.`,sCamErr:'تعذّر تحميل الرادارات الآن. ستُعاد المحاولة.',sLoad:'جارٍ تحميل الرادارات…',
-  tapDest:'اضغط على الخريطة في المكان الذي تريد الذهاب إليه.',route:(d,t)=>`المسار: ${d}، ${t}`,openG:'ابدأ في خرائط Google',clear:'مسح',nav:'اذهب إلى هنا',noPlaces:'لا توجد أماكن في OpenStreetMap هنا.',zoomIn:'قرّب الخريطة لتحميل الأماكن.',sPlaces:'جارٍ تحميل الأماكن لكل الإمارات. أول مرة قد تأخذ دقيقة…',sPlaceErr:'تعذّر تحميل الأماكن الآن. اضغط الزر مرة أخرى بعد دقيقة.',sGot:(n,k)=>`تم تحميل ${n} ${k==='cafe'?'مقهى':'موقع عربات طعام'} وحفظها على الهاتف لمدة أسبوع.`,mapErr:'تعذّر تحميل خريطة Google. تحقق من الاتصال.'}};
+  tapDest:'اضغط على الخريطة في المكان الذي تريد الذهاب إليه.',route:(d,t)=>`المسار: ${d}، ${t}`,openG:'ابدأ في خرائط Google',clear:'مسح',nav:'اذهب إلى هنا',noPlaces:'لا توجد أماكن في OpenStreetMap هنا.',zoomIn:'قرّب الخريطة لتحميل الأماكن.',sPlaces:'جارٍ تحميل الأماكن لكل الإمارات. أول مرة قد تأخذ دقيقة…',sPlaceErr:'تعذّر تحميل الأماكن الآن. اضغط الزر مرة أخرى بعد دقيقة.',sGot:(n,k)=>`تم تحميل ${n} ${k==='cafe'?'مقهى':'موقع عربات طعام'} وحفظها على الهاتف لمدة أسبوع.`,mapErr:'تعذّر تحميل خريطة Google. تحقق من الاتصال.',
+  wx:'الطقس',wxFeels:'الإحساس',wxHum:'الرطوبة',wxWind:'الرياح',wxGust:'الهبّات',wxVis:'مدى الرؤية',wxUv:'الأشعة اليوم',wxMaxMin:'اليوم',wxSun:'الشروق / الغروب',wxNext:'الساعات القادمة',wxSrc:'بيانات الطقس: Open-Meteo. آخر تحديث',wxErr:'تعذّر تحميل الطقس الآن. ستُعاد المحاولة.',
+  wxFog:v=>`ضباب: مدى الرؤية ${v}. خفّف السرعة واترك مسافة أمان.`,wxFogSoon:h=>`يُتوقع ضباب حوالي الساعة ${h}. انتبه على الطريق.`,wxWindW:g=>`رياح قوية ${g} كم/س: قد يقل مدى الرؤية بسبب الغبار.`,wxRain:'أمطار: الطرق زلقة، خفّف السرعة.',wxStorm:'عواصف رعدية في المنطقة: قُد بحذر.',wxHeat:t=>`حرارة عالية جداً (${t}°): افحص الإطارات وسائل التبريد واحمل ماء.`,
+  wc:{0:'صحو',1:'صحو غالباً',2:'غائم جزئياً',3:'غائم',45:'ضباب',48:'ضباب',51:'رذاذ',53:'رذاذ',55:'رذاذ',61:'أمطار',63:'أمطار',65:'أمطار غزيرة',80:'زخات',81:'زخات',82:'زخات غزيرة',95:'عاصفة رعدية',96:'عاصفة رعدية وبَرَد',99:'عاصفة رعدية وبَرَد'}}};
 const store={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const S={lang:store.get('drive.lang','en'),voice:store.get('drive.voice',true),buf:store.get('drive.buf',0),follow:true,watch:null,pos:null,head:null,kmh:null,limit:null,cams:[],alerted:{},lastLimAt:null,lastOver:0,dest:false,layers:{cam:true,cafe:false,truck:false,traffic:false}};
 let map=null,G=null,me=null,acc=null,camM=[],placeM={cafe:[],truck:[]},traffic=null,dirR=null,destM=null,wake=null,actx=null;
@@ -163,27 +182,65 @@ function onPos(g){const c=g.coords,p={lat:c.latitude,lng:c.longitude},prev=S.pos
  if(c.accuracy>80&&kmh!=null&&c.speed==null)kmh=S.kmh;
  S.kmh=kmh==null?(S.kmh??0):(kmh<1.5?0:kmh);S.pos=p;S.pt=now;store.set('drive.last',p);
  if(map){me.setVisible(true);me.setPosition(p);acc.setCenter(p);acc.setRadius(Math.min(c.accuracy||0,300));if(S.head!=null){const ic=me.getIcon();ic.rotation=S.head;me.setIcon(ic)}if(S.follow){map.panTo(p);if(map.getZoom()<14)map.setZoom(16)}}
- tick();loadLimit()}
+ tick();loadLimit();loadWx(false)}
 function start(){if(!navigator.geolocation){status(t().sNoGps);return}status(t().sGps);beep(660,60,1);
  S.watch=navigator.geolocation.watchPosition(onPos,()=>{status(t().sNoGps)},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}labels()}
 function stop(){if(S.watch!=null)navigator.geolocation.clearWatch(S.watch);S.watch=null;S.kmh=null;try{wake&&wake.release()}catch(e){}wake=null;status(t().sIdle);labels()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.watch!=null)try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}});
+// ---------- weather (Open-Meteo, no key) ----------
+const W={d:null,at:null,t:0,said:{}};
+const wIcon=c=>c===0?'☀️':c<=2?'🌤️':c===3?'☁️':c===45||c===48?'🌫️':c>=95?'⛈️':c>=51?'🌧️':'⛅';
+const wName=c=>{const m=t().wc;if(m[c])return m[c];const k=Object.keys(m).map(Number).filter(n=>n<=c).pop();return m[k]||''};
+const visTxt=m=>m==null?'–':m>=10000?'10+ km':m>=1000?(m/1000).toFixed(1)+' km':Math.round(m/50)*50+' m';
+const hhmm=s=>s?s.slice(11,16):'';
+async function loadWx(force){const p=S.pos||(map&&map.getCenter()&&{lat:map.getCenter().lat(),lng:map.getCenter().lng()})||store.get('drive.last',{lat:24.4539,lng:54.3773});
+ if(!force&&W.at&&Date.now()-W.t<15*60000&&dist(p.lat,p.lng,W.at.lat,W.at.lng)<15000)return;
+ W.at={lat:p.lat,lng:p.lng};W.t=Date.now();
+ const u='https://api.open-meteo.com/v1/forecast?latitude='+p.lat.toFixed(3)+'&longitude='+p.lng.toFixed(3)+
+  '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m,precipitation,visibility'+
+  '&hourly=temperature_2m,weather_code,visibility,wind_gusts_10m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max&timezone=auto&forecast_days=2';
+ try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);W.d=await r.json();store.set('drive.wx',{t:Date.now(),d:W.d});paintWx(true)}
+ catch(e){W.t=Date.now()-14*60000;const c=store.get('drive.wx',null);if(c&&c.t>Date.now()-3*3600e3&&!W.d){W.d=c.d;paintWx(false)}}}
+function wxState(){const d=W.d;if(!d||!d.current)return null;const c=d.current,h=d.hourly||{},x=t();
+ let i=(h.time||[]).findIndex(s=>s>=c.time.slice(0,13)+':00');if(i<0)i=0;
+ const vis=c.visibility!=null?c.visibility:(h.visibility||[])[i];const warns=[];let lvl=0;
+ if(vis!=null&&vis<1000){warns.push(['fog',x.wxFog(visTxt(vis))]);lvl=2}
+ else{for(let k=i+1;k<i+7&&k<(h.time||[]).length;k++){if(h.visibility[k]!=null&&h.visibility[k]<1000){warns.push(['fogsoon',x.wxFogSoon(hhmm(h.time[k]))]);lvl=Math.max(lvl,1);break}}}
+ if(c.weather_code>=95){warns.push(['storm',x.wxStorm]);lvl=2}else if((c.precipitation||0)>=0.5||(c.weather_code>=61&&c.weather_code<=82)){warns.push(['rain',x.wxRain]);lvl=Math.max(lvl,2)}
+ if((c.wind_gusts_10m||0)>=45){warns.push(['wind',x.wxWindW(Math.round(c.wind_gusts_10m))]);lvl=Math.max(lvl,(c.wind_gusts_10m>=60?2:1))}
+ if((c.temperature_2m||0)>=46){warns.push(['heat',x.wxHeat(Math.round(c.temperature_2m))]);lvl=Math.max(lvl,1)}
+ return{c,h,i,vis,warns,lvl}}
+function paintWx(fresh){const st=wxState(),b=$('wx');if(!st){$('wxt').textContent='–°';return}
+ b.querySelector('.ic').textContent=wIcon(st.c.weather_code);$('wxt').textContent=Math.round(st.c.temperature_2m)+'°';
+ b.classList.toggle('warn',st.lvl===1);b.classList.toggle('danger',st.lvl===2);b.setAttribute('aria-label',t().wx+' '+Math.round(st.c.temperature_2m)+'°, '+wName(st.c.weather_code));
+ if(fresh)for(const[k,msg]of st.warns){if(Date.now()-(W.said[k]||0)>3600e3){W.said[k]=Date.now();if(S.watch!=null){beep(700,200,2);say(msg)}if(k!=='heat')toast(`<b>⚠️ ${esc(msg)}</b>`)}}}
+function showWx(){const st=wxState(),x=t();if(!st){toast(`<b>${x.wxErr}</b>`);loadWx(true);return}
+ const c=st.c,dd=W.d.daily||{},h=st.h;let hrs='';for(let k=st.i;k<st.i+8&&k<(h.time||[]).length;k++)hrs+=`<div>${hhmm(h.time[k])}<b>${wIcon(h.weather_code[k])}</b>${Math.round(h.temperature_2m[k])}°</div>`;
+ toast(`<b>${wIcon(c.weather_code)} ${Math.round(c.temperature_2m)}° · ${esc(wName(c.weather_code))}</b>`+
+  st.warns.map(w=>`<div class="wxw">⚠️ ${esc(w[1])}</div>`).join('')+
+  `<div class="wxd"><span>${x.wxFeels}</span><div>${Math.round(c.apparent_temperature)}°</div><span>${x.wxHum}</span><div>${Math.round(c.relative_humidity_2m)}%</div>`+
+  `<span>${x.wxWind}</span><div>${Math.round(c.wind_speed_10m)} ${S.lang==='ar'?'كم/س':'km/h'}</div><span>${x.wxGust}</span><div>${Math.round(c.wind_gusts_10m)} ${S.lang==='ar'?'كم/س':'km/h'}</div>`+
+  `<span>${x.wxVis}</span><div>${visTxt(st.vis)}</div><span>${x.wxMaxMin}</span><div>${dd.temperature_2m_max?Math.round(dd.temperature_2m_max[0])+'° / '+Math.round(dd.temperature_2m_min[0])+'°':'–'}</div>`+
+  `<span>${x.wxUv}</span><div>${dd.uv_index_max?Math.round(dd.uv_index_max[0]):'–'}</div><span>${x.wxSun}</span><div>${dd.sunrise?hhmm(dd.sunrise[0])+' / '+hhmm(dd.sunset[0]):'–'}</div></div>`+
+  `<div class="wxs" style="margin-top:8px">${x.wxNext}</div><div class="wxh">${hrs}</div><div class="wxs">${x.wxSrc} ${hhmm(c.time)}</div>`)}
+$('wx').onclick=showWx;
+setInterval(()=>loadWx(false),60000);
 // ---------- controls ----------
 $('go').onclick=()=>S.watch!=null?stop():start();
 $('follow').onclick=()=>{S.follow=!S.follow;if(S.follow&&S.pos&&map){map.panTo(S.pos);map.setZoom(16)}labels()};
 $('voice').onclick=()=>{S.voice=!S.voice;store.set('drive.voice',S.voice);labels();if(S.voice)say(t().voice)};
 $('buf').onchange=e=>{S.buf=+e.target.value;store.set('drive.buf',S.buf);paint()};
-$('lang').onclick=()=>{S.lang=S.lang==='en'?'ar':'en';store.set('drive.lang',S.lang);labels();status(S.watch!=null?t().sGps:t().sIdle)};
+$('lang').onclick=()=>{S.lang=S.lang==='en'?'ar':'en';store.set('drive.lang',S.lang);labels();paintWx(false);status(S.watch!=null?t().sGps:t().sIdle)};
 $('l-cam').onclick=()=>{S.layers.cam=!S.layers.cam;labels();drawCams()};
 ['cafe','truck'].forEach(k=>$('l-'+k).onclick=()=>{S.layers[k]=!S.layers[k];labels();if(S.layers[k]){PLoad[k]=false;loadPlaces(k)}else{placeM[k].forEach(m=>m.setMap(null));placeM[k]=[]}});
 $('l-traffic').onclick=()=>{S.layers.traffic=!S.layers.traffic;labels();if(!map)return;traffic=traffic||new G.TrafficLayer();traffic.setMap(S.layers.traffic?map:null)};
 $('l-dest').onclick=()=>{S.dest=!S.dest;labels();if(S.dest)toast(`<b>${t().tapDest}</b>`)};
 $('toast').addEventListener('click',e=>{const r=e.target.closest('[data-route]'),c=e.target.closest('[data-clear]');if(r){const[a,b]=r.dataset.route.split(',').map(Number);route(a,b)}else if(c){if(destM)destM.setMap(null);destM=null;if(dirR)dirR.set('directions',null);$('toast').classList.remove('show')}});
-labels();status(t().sIdle);
+labels();status(t().sIdle);loadWx(true);
 window.__driveMap=()=>initMap();window.gm_authFailure=()=>status(t().mapErr);
 const s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+KEY+'&callback=__driveMap';s.async=true;s.onerror=()=>{status(t().mapErr);loadCams()};document.head.appendChild(s);
-window.__drive={S,onPos,nextCam,tick};
+window.__drive={S,onPos,nextCam,tick,W,loadWx,paintWx,showWx,wxState};
 }
 </script>
 </body>

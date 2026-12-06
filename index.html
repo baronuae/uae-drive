@@ -17,6 +17,7 @@ nav button{flex:1;border:0;background:transparent;color:#9db4be;font:600 13px/1.
 nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-current="page"]{color:#fff;background:#173646}
 nav button:focus-visible{outline:3px solid #f2d21b;outline-offset:-3px}
+body.navmode nav{display:none}body.navmode .frames{bottom:0}
 </style>
 </head>
 <body>
@@ -31,6 +32,7 @@ nav button:focus-visible{outline:3px solid #f2d21b;outline-offset:-3px}
 <button data-f="radio"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8l9-5"/><circle cx="8" cy="14" r="2.5"/><path d="M14 12h4M14 16h4"/></svg>راديو · Radio</button>
 </nav>
 <script>
+addEventListener('message',e=>{if(e.data&&e.data.drive==='nav')document.body.classList.toggle('navmode',!!e.data.on)});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('nav button').forEach(x=>x.removeAttribute('aria-current'));b.setAttribute('aria-current','page');
  document.querySelectorAll('iframe').forEach(f=>f.classList.remove('on'));
